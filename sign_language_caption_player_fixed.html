@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>手話単語・字幕つき動画</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#f4f4f4;color:#222;font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+h1{font-size:1.25rem;margin:0 0 12px}
+.player-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+#player{position:absolute;inset:0;width:100%;height:100%}
+#caption{position:absolute;left:4%;right:4%;bottom:8%;z-index:5;text-align:center;color:#fff;background:rgba(0,0,0,.82);padding:10px 8px;border-radius:8px;font-size:clamp(22px,5.5vw,34px);font-weight:800;line-height:1.25;text-shadow:0 1px 2px #000;pointer-events:none}
+.controls{display:flex;gap:10px;align-items:center;margin:14px 0;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:12px 18px;font-size:16px;font-weight:700;background:#222;color:#fff}
+#toggle.off{background:#666}
+#status{font-size:14px;color:#555}
+.note{font-size:13px;line-height:1.55;color:#555}
+details{margin-top:14px;background:#fff;padding:12px;border-radius:10px}
+summary{font-weight:700;cursor:pointer}
+ol{padding-left:24px;line-height:1.8}
+.warning{background:#fff4d6;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.5;margin-top:12px}
+</style>
+</head>
+<body>
+<h1>手話単語・字幕つき動画</h1>
+<div class="player-wrap">
+  <div id="player"></div>
+  <div id="caption">ありがとう</div>
+</div>
+<div class="controls">
+  <button id="toggle" type="button" aria-pressed="true">字幕 ON</button>
+  <span id="status" role="status" aria-live="polite">動画を読み込んでいます…</span>
+</div>
+<p class="note">字幕は動画の再生時間に合わせて切り替わります。字幕ON／OFFはいつでも切り替えられます。</p>
+<div class="warning">動画が表示されない場合は、YouTube側で埋め込み再生が制限されている可能性があります。その場合、このページだけでは制限を解除できません。</div>
+<details><summary>単語と開始時間の一覧</summary><ol id="wordlist"></ol></details>
+<script>
+'use strict';
+const VIDEO_ID = 'Mari40wjVqc';
+const words = [
+ [0,"ありがとう"],[7,"ごめんなさい"],[11,"お疲れ様"],[14,"始める"],
+ [17,"終わる"],[20,"分かる"],[24,"分からない"],[27,"もう一度"],
+ [31,"休憩"],[36,"トイレ（3）"],[42,"覚える"],[45,"そうそう（同じ）"],
+ [49,"違う"],[52,"忘れる"],[56,"おはよう（2）"],[62,"こんにちは（2）"],
+ [69,"こんばんは（2）"],[75,"天気"],[80,"晴れ（2）"],[85,"曇り"],
+ [89,"雨"],[93,"暑い"],[97,"涼しい"],[102,"久しぶり"],
+ [106,"よろしくお願いします"],[110,"はじめまして"],[114,"やあ"],
+ [117,"すみません"],[121,"気をつけて"]
+];
+const list=document.getElementById('wordlist');
+const caption=document.getElementById('caption');
+const status=document.getElementById('status');
+const toggle=document.getElementById('toggle');
+let player=null,ready=false,captionsOn=true,updateTimer=null;
+function formatTime(seconds){
+ const t=Math.max(0,Math.floor(seconds));
+ return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+}
+words.forEach(([time,word])=>{
+ const li=document.createElement('li');
+ li.textContent=`${formatTime(time)}　${word}`;
+ list.appendChild(li);
+});
+function currentWord(time){
+ let current=words[0][1];
+ for(const [start,word] of words){if(time>=start)current=word;else break;}
+ return current;
+}
+function update(){
+ if(!ready||!player||typeof player.getCurrentTime!=='function')return;
+ try{
+  const time=player.getCurrentTime(),word=currentWord(time);
+  caption.textContent=word;
+  caption.style.display=captionsOn?'block':'none';
+  status.textContent=`再生位置 ${formatTime(time)} ／ ${word}`;
+ }catch(e){}
+}
+toggle.addEventListener('click',()=>{
+ captionsOn=!captionsOn;
+ toggle.textContent=captionsOn?'字幕 ON':'字幕 OFF';
+ toggle.classList.toggle('off',!captionsOn);
+ toggle.setAttribute('aria-pressed',String(captionsOn));
+ caption.style.display=captionsOn?'block':'none';
+});
+function onYouTubeIframeAPIReady(){
+ player=new YT.Player('player',{
+  width:'100%',height:'100%',videoId:VIDEO_ID,
+  playerVars:{playsinline:1,rel:0,enablejsapi:1},
+  events:{
+   onReady:()=>{
+    ready=true;
+    status.textContent='再生できます。動画を再生してください。';
+    update();
+    if(updateTimer===null)updateTimer=window.setInterval(update,200);
+   },
+   onStateChange:update,
+   onError:(event)=>{
+    const messages={
+     2:'動画IDを確認できません。動画のURLまたはIDを確認してください。',
+     5:'この動画はHTMLプレーヤーで再生できない形式の可能性があります。',
+     100:'動画が見つからないか、非公開・削除されています。',
+     101:'動画の所有者が外部サイトでの再生を許可していません。',
+     150:'動画の所有者が外部サイトでの再生を許可していません。'
+    };
+    status.textContent=messages[event.data]||`動画の読み込みエラー（${event.data}）`;
+   }
+  }
+ });
+}
+window.onYouTubeIframeAPIReady=onYouTubeIframeAPIReady;
+const apiScript=document.createElement('script');
+apiScript.src='https://www.youtube.com/iframe_api';
+apiScript.onerror=()=>{status.textContent='YouTubeの再生機能を読み込めません。インターネット接続を確認してください。';};
+document.head.appendChild(apiScript);
+</script>
+</body>
+</html>
